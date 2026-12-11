@@ -1,0 +1,126 @@
+{
+  "perms": {
+    "dono": {
+      "add": 1,
+      "edit": 1,
+      "move": 1,
+      "del": 1,
+      "est": 1,
+      "nota": 1
+    },
+    "func": {
+      "add": 1,
+      "edit": 1,
+      "move": 1,
+      "del": 0,
+      "est": 1,
+      "nota": 0
+    }
+  },
+  "site": {
+    "name": "SOLUTEC",
+    "tag": "Polimentos e Parabrisas",
+    "phone": "(61) 99277-1218",
+    "slogan": "Especialistas em vidros automotivos · Estética automóvel e polimentos",
+    "addr": "Quadra ac, 401 - módulo 4 casa 02 lote 38 - Céu azul, Valparaíso de Goiás - GO, 72871-032",
+    "mapUrl": "https://maps.app.goo.gl/RGHyjQrHPcxrTMjh6",
+    "mapEmbed": "",
+    "open": "08:00",
+    "close": "18:00",
+    "about": "A SOLUTEC é especializada em vidros automotivos e estética automóvel. Cuidamos de para-brisas e vidros do seu veículo e fazemos polimentos técnicos para devolver brilho e proteção à pintura.",
+    "ig": "https://www.instagram.com/solutec.polimentos_e_parabrisa/",
+    "igEmbed": 1,
+    "igToken": "",
+    "waChatOn": 1,
+    "waChatMsg": "Olá! 👋 Bem-vindo à SOLUTEC. Como podemos ajudar o seu veículo hoje?",
+    "fb": "",
+    "tt": "",
+    "yt": "",
+    "msgs": [
+      "Polimento técnico a cada 6 meses mantém a pintura protegida e brilhando.",
+      "Trinca no para-brisa? Não espere crescer: um reparo rápido pode evitar a troca.",
+      "Troque as palhetas do limpador a cada 12 meses para enxergar bem na chuva.",
+      "Cristalização de vidros melhora a visibilidade em dias de chuva.",
+      "Estética automotiva: seu carro valorizado e protegido do sol."
+    ]
+  },
+  "media": {
+    "logo": "",
+    "wm": "",
+    "hero": "",
+    "servIcons": {}
+  },
+  "pages": {},
+  "serv": [
+    "Troca de para-brisas|Instalação com boa vedação e acabamento limpo.",
+    "Reparo de trincas|Conserte a trinca cedo e evite trocar o vidro.",
+    "Vidros automotivos|Laterais, traseiros e vigias para o seu modelo.",
+    "Polimento técnico|Remove riscos e oxidação e devolve o brilho da pintura.",
+    "Estética automóvel|Limpeza e cuidados que valorizam o veículo.",
+    "Cristalização e proteção|Mais proteção e visibilidade em dias de chuva."
+  ],
+  "it": [
+    {
+      "id": "i0",
+      "n": "Massa de polimento",
+      "cat": "Polimento",
+      "q": 12,
+      "m": 4,
+      "v": 45,
+      "img": ""
+    },
+    {
+      "id": "i1",
+      "n": "Boina de espuma",
+      "cat": "Polimento",
+      "q": 20,
+      "m": 6,
+      "v": 28,
+      "img": ""
+    },
+    {
+      "id": "i2",
+      "n": "Cola PU para-brisa",
+      "cat": "Vidros",
+      "q": 8,
+      "m": 3,
+      "v": 62,
+      "img": ""
+    },
+    {
+      "id": "i3",
+      "n": "Kit reparo de trinca",
+      "cat": "Vidros",
+      "q": 5,
+      "m": 2,
+      "v": 90,
+      "img": ""
+    },
+    {
+      "id": "i4",
+      "n": "Palheta de limpador",
+      "cat": "Vidros",
+      "q": 16,
+      "m": 6,
+      "v": 35,
+      "img": ""
+    },
+    {
+      "id": "i5",
+      "n": "Cera cristalizadora",
+      "cat": "Estética",
+      "q": 9,
+      "m": 3,
+      "v": 54,
+      "img": ""
+    }
+  ],
+  "nota": {
+    "head": "SOLUTEC",
+    "sub": "Especialistas em vidros automotivos · Estética automóvel e polimentos",
+    "foot": "Obrigado pela preferência!",
+    "terms": "Garantia conforme o serviço executado. Retire o veículo em até 48h após o aviso.",
+    "ph": 1,
+    "next": 1
+  }
+}
