@@ -1,39 +1,54 @@
-# SOLUTEC · Sistema de Gestão e Site Institucional
+# SOLUTEC · Sistema de Gestão e Site Institucional (v4.0)
 
-Sistema completo (Front-end + Back-end) para **SOLUTEC Polimentos e Parabrisas**, com site público, agendamento, cadastro de clientes, controle de estoque, emissão de recibo/nota fiscal, galeria com Instagram incorporado, mapa interativo e chat flutuante para WhatsApp.
+Sistema completo (Front-end + Back-end) para **SOLUTEC Polimentos e Parabrisas**, com site público institucional, solicitação de orçamento com envio de fotos, agendamento de visitas, painel administrativo com gráficos, Kanban com arrastar e soltar, cadastro de clientes, controle de estoque, emissão de recibo/OS multi-itens com baixa automática no estoque, galeria com Instagram incorporado, mapa interativo e chat flutuante para WhatsApp.
+
+## Principais Melhorias (v4.0)
+
+- **Segurança no Back-end**:
+  - Senhas armazenadas com **hash PBKDF2-HMAC-SHA256** (migração automática de senhas antigas).
+  - Autenticação via **token assinado HMAC-SHA256 (`Authorization: Bearer`)**.
+  - Separação total entre **API pública** (`/api/public/state`, `/api/public/solicitacoes`, `/api/public/upload`) e **API interna autenticada** (`/api/state`, `/api/upload`, `/api/reset`, `/api/backup`).
+  - Visitantes públicos nunca recebem lista de usuários, senhas, tokens, clientes ou faturamento.
+  - Validação de uploads por **assinatura binária (magic bytes)** — bloqueia arquivos falsos e SVG/XSS.
+  - Rate limiting para login e envios públicos + SQLite em modo **WAL** com bloqueio thread-safe.
+- **Experiência & Funcionalidades no Front-end**:
+  - **Menu lateral responsivo (drawer mobile)** com barra superior fixa em celulares.
+  - **Indicador ao vivo** de loja aberta/fechada e selo de sincronização com o servidor.
+  - **Dashboard** com gráfico de faturamento dos últimos 6 meses e distribuição por forma de pagamento.
+  - **Agenda Kanban** com drag-and-drop entre etapas, aviso de conflito de horário e campo de observações.
+  - **Recibo / OS** com múltiplos itens (serviço + peças do estoque com baixa automática), logo, CNPJ/CPF, chave Pix e impressão limpa em página única.
+  - **Orçamento público com fotos reais** salvas no servidor e visualizáveis em lightbox no painel interno.
+  - **Administração organizada em abas** e correção dos campos de busca que perdiam foco ao digitar.
 
 ## Estrutura do Projeto
 
 ```text
 solutec_sistema/
 ├── run.py                      # Inicializador do servidor
-├── .env.example                # Modelo de variaveis de ambiente
-├── .gitignore
+├── .env.example                # Modelo de variáveis de ambiente
 ├── config/
-│   └── parametros.json         # Parametros padrao (empresa, horarios, redes, servicos, estoque)
+│   └── parametros.json         # Parâmetros padrão da oficina
 ├── backend/
-│   ├── requirements.txt        # Dependencias Python (FastAPI + Uvicorn)
+│   ├── requirements.txt        # Dependências Python (FastAPI + Uvicorn)
+│   ├── security.py             # Hash PBKDF2, tokens HMAC, validação de imagem e rate limit
 │   ├── settings.py             # Leitura do .env e parametros.json
-│   ├── database.py             # Persistencia em SQLite (data/solutec.db)
-│   └── main.py                 # API REST, upload de imagens e servidor estatico
-├── data/                       # Banco SQLite criado automaticamente na primeira execucao
+│   ├── database.py             # SQLite WAL thread-safe e isolamento de perfis
+│   └── main.py                 # API REST pública/privada, upload e servidor estático
+├── tests/
+│   └── test_api.py             # Testes automatizados da API e segurança
+├── data/                       # Banco SQLite criado automaticamente
 └── frontend/
-    ├── index.html              # Pagina principal
-    ├── css/
-    │   └── style.css           # Estilos completos (tema claro/escuro, responsivo, impressao)
-    ├── js/
-    │   ├── config.js           # Constantes e configuracoes padrao do front-end
-    │   ├── api.js              # Integracao com a API FastAPI (com fallback para localStorage)
-    │   └── app.js              # Logica do site publico, painel interno e ADM
-    └── assets/
-        ├── logo.jpg            # Logo padrao
-        ├── video.mp4           # Video institucional
-        └── uploads/            # Imagens enviadas pelo painel ADM
+    ├── index.html              # Página principal
+    ├── css/style.css           # Tema claro/escuro, mobile drawer, impressão
+    ├── js/config.js            # Constantes e estado padrão
+    ├── js/api.js               # Cliente API com Bearer Auth e fallback offline
+    ├── js/app.js               # Site público, painel interno e ADM
+    └── assets/                 # Logo, vídeo e uploads
 ```
 
-## Como Executar (Modo Completo com Back-end)
+## Como Executar
 
-1. Crie e ative um ambiente virtual Python (recomendado):
+1. Crie e ative um ambiente virtual Python:
    ```bash
    python -m venv .venv
    # Windows:
@@ -45,22 +60,26 @@ solutec_sistema/
    ```bash
    pip install -r backend/requirements.txt
    ```
-3. Copie `.env.example` para `.env` e defina as senhas iniciais desejadas para os perfis `ADM`, `Dono` e `Funcionário`.
+3. Copie `.env.example` para `.env` e defina suas senhas iniciais.
 4. Inicie o servidor:
    ```bash
    python run.py
    ```
 5. Acesse no navegador: `http://localhost:8000`
 
-## Modo Offline (Sem Back-end)
-
-Se preferir abrir apenas o `frontend/index.html` diretamente no navegador, o sistema detecta automaticamente que o servidor não está ativo e usa o `localStorage` do navegador como fallback.
-
 ## Endpoints da API
 
-- `GET /api/health` — Verifica se a API está ativa
-- `GET /api/state` — Retorna o estado completo salvo no SQLite
-- `PUT /api/state` — Persiste alterações no SQLite
-- `POST /api/login` — Autentica usuário
-- `POST /api/upload` — Salva imagens enviadas pelo ADM em `frontend/assets/uploads/`
-- `POST /api/reset` — Restaura o banco para os dados de `config/parametros.json`
+### Públicos
+- `GET /api/health` — Status do serviço
+- `GET /api/public/state` — Dados públicos do site e horários ocupados (anonimizados)
+- `POST /api/public/solicitacoes` — Registra orçamento ou pedido de visita
+- `POST /api/public/upload` — Envia foto de veículo para orçamento
+
+### Autenticados (`Authorization: Bearer <token>`)
+- `POST /api/login` — Autentica usuário e retorna token
+- `GET /api/me` — Valida sessão ativa
+- `GET /api/state` — Retorna estado interno (sem hashes de senha)
+- `PUT /api/state` — Persiste alterações respeitando permissões do perfil
+- `POST /api/upload` — Upload de mídia interna
+- `GET /api/backup` — Backup completo em JSON (somente ADM)
+- `POST /api/reset` — Restaura dados iniciais (somente ADM)
