@@ -1,0 +1,18 @@
+{
+  "name": "SOLUTEC · Polimentos e Parabrisas",
+  "short_name": "SOLUTEC",
+  "description": "Site institucional e sistema de gestão SOLUTEC Polimentos e Parabrisas.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#15171b",
+  "theme_color": "#d10f1a",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/assets/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

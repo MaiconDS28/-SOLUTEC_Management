@@ -1,0 +1,22 @@
+services:
+  solutec:
+    build: .
+    container_name: solutec-gestao
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      PORT: "8000"
+      DB_PATH: /app/data/solutec.db
+      UPLOAD_DIR: /app/uploads
+      UPLOAD_STORAGE: disk
+    volumes:
+      - solutec_data:/app/data
+      - solutec_uploads:/app/uploads
+
+volumes:
+  solutec_data:
+  solutec_uploads:

@@ -89,6 +89,14 @@ def verify_token(token: str, secret: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+MIME_BY_EXT = {
+    ".jpg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+}
+
+
 def detect_image_ext(raw: bytes) -> Optional[str]:
     """Validate uploaded image bytes via magic headers (blocks SVG/HTML XSS)."""
     if len(raw) < 12:
@@ -104,8 +112,12 @@ def detect_image_ext(raw: bytes) -> Optional[str]:
     return None
 
 
+def image_content_type(ext: str) -> str:
+    return MIME_BY_EXT.get(ext.lower(), "application/octet-stream")
+
+
 class RateLimiter:
-    """Simple in-memory sliding-window rate limiter per client key."""
+    """In-memory sliding-window rate limiter per client key with periodic pruning."""
 
     def __init__(self, max_requests: int, window_seconds: int):
         self.max_requests = max_requests
@@ -117,6 +129,13 @@ class RateLimiter:
         now = time.monotonic()
         cutoff = now - self.window_seconds
         with self._lock:
+            if len(self._hits) > 500:
+                stale = [
+                    k for k, ts in self._hits.items()
+                    if not ts or ts[-1] <= cutoff
+                ]
+                for k in stale:
+                    del self._hits[k]
             hits = [t for t in self._hits[key] if t > cutoff]
             if len(hits) >= self.max_requests:
                 self._hits[key] = hits

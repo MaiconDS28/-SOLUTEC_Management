@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: solutec-gestao
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.10"
+      - key: APP_ENV
+        value: production
+      - key: APP_SECRET
+        generateValue: true
+      - key: UPLOAD_STORAGE
+        value: db
+      - key: DATABASE_URL
+        sync: false
+      - key: INIT_ADM_USER
+        value: adm
+      - key: INIT_ADM_PASS
+        sync: false
+      - key: INIT_DONO_USER
+        value: dono
+      - key: INIT_DONO_PASS
+        sync: false
+      - key: INIT_FUNC_USER
+        value: func
+      - key: INIT_FUNC_PASS
+        sync: false

@@ -122,6 +122,52 @@ SolutecAPI.onStatusChange = () => {
   el.replaceWith(tmp.firstElementChild);
 };
 
+SolutecAPI.onPreservedSols = (sols) => {
+  if (!db || !Array.isArray(sols) || !sols.length) return;
+  const existingIds = new Set((db.sol || []).map(x => x.id));
+  let added = 0;
+  sols.forEach(item => {
+    if (item && item.id && !existingIds.has(item.id)) {
+      db.sol.push(item);
+      existingIds.add(item.id);
+      added++;
+    }
+  });
+  if (added > 0) {
+    toast(`📨 ${added} nova(s) solicitação(ões) recebida(s) pelo site!`);
+    if (me && (cur === 'sol' || cur === 'painel')) renderApp();
+  }
+};
+
+async function refreshFromServer(silent = false) {
+  if (!SolutecAPI.online || !me || !SolutecAPI.getToken()) return;
+  if (SolutecAPI.syncStatus === 'saving') return;
+  const prevPending = (db.sol || []).filter(x => !x.s).length;
+  const privData = await SolutecAPI.fetchPrivateState();
+  if (!privData) {
+    if (!silent) toast('Não foi possível sincronizar com o servidor.', 'err');
+    return;
+  }
+  normalizeDB(privData, false);
+  const nextPending = (db.sol || []).filter(x => !x.s).length;
+  if (!silent) {
+    toast('Dados atualizados do servidor!');
+    renderApp();
+  } else if (nextPending > prevPending) {
+    toast(`📨 ${nextPending - prevPending} nova(s) solicitação(ões) no site!`);
+    if (cur === 'sol' || cur === 'painel') renderApp();
+  }
+}
+
+setInterval(() => {
+  if (!me || !SolutecAPI.online || document.hidden) return;
+  if (location.hash.slice(1) !== 'funcionarios') return;
+  if (document.querySelector('.mo')) return;
+  const active = document.activeElement;
+  if (active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return;
+  refreshFromServer(true);
+}, 45000);
+
 // ==================== UTILITÁRIOS ====================
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -267,19 +313,61 @@ function compressImageToDataUrl(file, maxDim, quality) {
   });
 }
 
+function prepareImageForUpload(file, maxDim = 1600, quality = 0.82) {
+  return new Promise(resolve => {
+    if (!file || file.type === 'image/gif' || file.size <= 1.8 * 1024 * 1024) {
+      resolve(file);
+      return;
+    }
+    const r = new FileReader();
+    r.onerror = () => resolve(file);
+    r.onload = () => {
+      const im = new Image();
+      im.onerror = () => resolve(file);
+      im.onload = () => {
+        const s = Math.min(1, maxDim / Math.max(im.width, im.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * s));
+        c.height = Math.max(1, Math.round(im.height * s));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        const outType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+        c.toBlob(blob => {
+          if (!blob || blob.size >= file.size) {
+            resolve(file);
+            return;
+          }
+          const ext = outType === 'image/png' ? '.png' : '.jpg';
+          const base = (file.name || 'foto').replace(/\.[^.]+$/, '');
+          try {
+            resolve(new File([blob], base + ext, { type: outType }));
+          } catch (e) {
+            blob.name = base + ext;
+            resolve(blob);
+          }
+        }, outType, quality);
+      };
+      im.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
 function pickImage(maxDim, quality, cb) {
   const f = document.createElement('input');
   f.type = 'file';
   f.accept = 'image/jpeg,image/png,image/webp,image/gif';
   f.onchange = async () => {
-    const file = f.files[0];
-    if (!file) return;
+    const rawFile = f.files[0];
+    if (!rawFile) return;
     if (SolutecAPI.online) {
-      const uploadedUrl = await SolutecAPI.uploadImage(file, false);
+      const readyFile = await prepareImageForUpload(rawFile, Math.max(maxDim, 1200), Math.max(quality, 0.82));
+      const uploadedUrl = await SolutecAPI.uploadImage(readyFile, false);
       if (uploadedUrl) { cb(uploadedUrl); return; }
+      toast(SolutecAPI.lastUploadError || 'Erro ao enviar imagem para o servidor.', 'err');
+      return;
     }
     try {
-      const dataUrl = await compressImageToDataUrl(file, maxDim, quality);
+      const dataUrl = await compressImageToDataUrl(rawFile, maxDim, quality);
       cb(dataUrl);
     } catch (e) {
       toast('Não foi possível ler a imagem selecionada.', 'err');
@@ -617,6 +705,7 @@ function renderApp() {
       <div><b>${esc(me.n)}</b><small>${ROLES[me.role]}</small></div>
       ${syncBadgeHtml()}
       <div class="me-btns">
+        ${SolutecAPI.online ? '<button type="button" onclick="openChangePasswordModal()">🔑 Alterar minha senha</button>' : ''}
         <button type="button" onclick="toggleTheme()">🌓 Alternar tema</button>
         <button type="button" onclick="location.hash='inicio'">🌐 Ver site público</button>
         <button type="button" onclick="logout()">🚪 Sair</button>
@@ -630,6 +719,7 @@ function renderApp() {
         <div><h1>${esc(p.title)}</h1><p>${esc(p.sub)}</p></div>
       </div>
       <div class="head-right">
+        ${SolutecAPI.online ? '<button type="button" class="s" onclick="refreshFromServer(false)" title="Buscar atualizações do servidor">🔄 Atualizar</button>' : ''}
         <span class="mut">📅 ${fd(today())}</span>
       </div>
     </header>
@@ -1389,11 +1479,13 @@ function renderAdminTab() {
 
   // Backup & Sistema
   const st = getStorageStats();
+  const dbEngineLabel = SolutecAPI.serverInfo?.db === 'postgres' ? 'PostgreSQL' : 'SQLite (WAL)';
+  const upModeLabel = SolutecAPI.serverInfo?.upload_storage === 'db' ? 'Banco de dados (persistente em nuvem)' : 'Pasta de uploads em disco';
   box.innerHTML = `
   <div class="card">
     <h3>💾 Backup, exportação e status do sistema</h3>
-    <p class="mut">Modo atual: <b>${SolutecAPI.online ? 'Servidor FastAPI + SQLite (WAL + senhas com hash PBKDF2)' : 'Offline (localStorage do navegador)'}</b></p>
-    <div class="mut">Tamanho estimado dos dados: <b>${st.kb} KB</b> ${SolutecAPI.online ? '(salvo em SQLite)' : `de ~${st.maxKb} KB (${st.pct}%)`}</div>
+    <p class="mut">Modo atual: <b>${SolutecAPI.online ? `Servidor FastAPI + ${dbEngineLabel} · Uploads: ${upModeLabel}` : 'Offline (localStorage do navegador)'}</b></p>
+    <div class="mut">Tamanho estimado dos dados: <b>${st.kb} KB</b> ${SolutecAPI.online ? `(salvo em ${dbEngineLabel})` : `de ~${st.maxKb} KB (${st.pct}%)`}</div>
     <div class="bar-wrap"><div class="bar-fill" style="width:${st.pct}%;background:${st.pct > 80 ? 'var(--red)' : st.pct > 55 ? 'var(--warn)' : 'var(--ok)'}"></div></div>
     <div class="tb" style="margin:14px 0 6px">
       <button class="p" onclick="exportBackupJSON()">⬇️ Baixar Backup (.json)</button>
@@ -2091,6 +2183,22 @@ function setPageMeta(scope, id, k, v) {
   toast('Página atualizada!');
 }
 
+function openChangePasswordModal() {
+  modal('Alterar minha senha', [
+    ['cur', 'Senha atual *', 'password'],
+    ['n1',  'Nova senha (mín. 4 caracteres) *', 'password'],
+    ['n2',  'Confirme a nova senha *', 'password']
+  ], {}, o => {
+    if (!o.cur || !o.n1) { toast('Preencha a senha atual e a nova senha.', 'err'); return false; }
+    if (o.n1.length < 4) { toast('A nova senha deve ter pelo menos 4 caracteres.', 'err'); return false; }
+    if (o.n1 !== o.n2) { toast('A confirmação da senha não confere.', 'err'); return false; }
+    SolutecAPI.changePassword(o.cur, o.n1).then(res => {
+      if (res.ok) toast('Senha alterada com sucesso!');
+      else toast(res.error || 'Não foi possível alterar a senha.', 'err');
+    });
+  });
+}
+
 function editUser(idx) {
   const isNew = idx == null;
   const u = isNew ? { role: 'func', n: '', u: '', p: '' } : db.users[idx];
@@ -2104,6 +2212,7 @@ function editUser(idx) {
     if (!o.n.trim() || !o.u.trim()) { toast('Preencha nome e usuário.', 'err'); return false; }
     if (isNew && !o.p) { toast('Defina uma senha para o novo usuário.', 'err'); return false; }
     if (db.users.some((x, j) => x.u === o.u.trim() && j !== idx)) { toast('Esse nome de usuário já existe.', 'err'); return false; }
+    const renamedSelf = SolutecAPI.online && me.u === oldUsername && o.u.trim() !== oldUsername;
     u.n = o.n.trim();
     u.u = o.u.trim();
     u.role = o.role;
@@ -2114,8 +2223,20 @@ function editUser(idx) {
     }
     if (isNew) db.users.push(u);
     if (me.u === oldUsername) { me.u = u.u; me.n = u.n; me.role = u.role; }
-    toast('Usuário salvo!');
-    saveAndRender();
+    const savePromise = SolutecAPI.online ? SolutecAPI.saveState(db) : Promise.resolve(true);
+    // Clean transient password/rename fields from memory after snapshot
+    delete u.newPassword;
+    delete u.oldU;
+    if (!SolutecAPI.online) saveDB();
+    if (renamedSelf) {
+      savePromise.then(() => {
+        toast('Login alterado. Entre novamente com o novo usuário.', 'warn');
+        logout();
+      });
+    } else {
+      toast('Usuário salvo!');
+      renderApp();
+    }
   });
 }
 
@@ -2164,9 +2285,20 @@ function importBackupJSON() {
       try {
         const parsed = JSON.parse(r.result);
         if (!parsed.users || !parsed.site) throw new Error('Formato inválido');
-        normalizeDB(parsed, true);
-        toast('Backup restaurado com sucesso!');
-        renderApp();
+        confirmAsk('Substituir todos os dados atuais por este arquivo de backup?', async () => {
+          if (SolutecAPI.online) {
+            const res = await SolutecAPI.restoreBackup(parsed);
+            if (!res.ok) {
+              toast(res.error || 'Erro ao restaurar backup no servidor.', 'err');
+              return;
+            }
+            normalizeDB(res.state, false);
+          } else {
+            normalizeDB(parsed, true);
+          }
+          toast('Backup restaurado com sucesso!');
+          renderApp();
+        });
       } catch (e) {
         toast('Arquivo de backup inválido.', 'err');
       }
@@ -2573,13 +2705,19 @@ async function sendOrcamento() {
 
   const files = pendingQuoteFiles.slice(0, 4);
   const uploadedUrls = [];
+  let failedUploads = 0;
   for (const file of files) {
     if (SolutecAPI.online) {
-      const url = await SolutecAPI.uploadImage(file, true);
+      const readyFile = await prepareImageForUpload(file, 1600, 0.82);
+      const url = await SolutecAPI.uploadImage(readyFile, true);
       if (url) uploadedUrls.push(url);
+      else failedUploads++;
     } else {
-      try { uploadedUrls.push(await compressImageToDataUrl(file, 600, 0.7)); } catch (e) {}
+      try { uploadedUrls.push(await compressImageToDataUrl(file, 600, 0.7)); } catch (e) { failedUploads++; }
     }
+  }
+  if (failedUploads > 0) {
+    toast(`${failedUploads} foto(s) não pôde(ram) ser enviada(s) (${SolutecAPI.lastUploadError || 'use JPG, PNG ou WebP até 5 MB'}).`, 'warn');
   }
 
   const payload = {
